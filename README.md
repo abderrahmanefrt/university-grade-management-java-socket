@@ -1,72 +1,72 @@
-# Registre MIV — Gestion des notes et des résultats à distance (Version Sockets TCP)
+# MIV Register — Remote Grade and Results Management (TCP Sockets Version)
 
-Application Java par **sockets TCP** (`ServerSocket` / `Socket`) de gestion des notes pour le Master 2 Informatique Visuelle. Les étudiants consultent leur relevé en ligne ou en ligne de commande, les professeurs saisissent et corrigent les notes de leur matière, et la scolarité supervise l'ensemble des dossiers sur un serveur central.
+Java application built on **TCP sockets** (`ServerSocket` / `Socket`) for managing grades in the Master 2 Visual Computing program (*Informatique Visuelle*, MIV). Students view their transcript online or from the command line, professors enter and correct grades for their own subject, and the registrar's office oversees all records on a central server.
 
-## Lancer le projet
+## Running the project
 
-Sous Windows, ouvrir un terminal dans le dossier contenant `lancer.cmd` avec **JDK 21** (`java` et `javac` dans le `PATH`). Aucune dépendance externe n'est requise.
+On Windows, open a terminal in the folder containing `lancer.cmd` with **JDK 21** (`java` and `javac` in the `PATH`). No external dependencies are required.
 
 ```powershell
 .\lancer.cmd
 ```
 
-Ouvrir ensuite [http://127.0.0.1:8080/](http://127.0.0.1:8080/) dès que le terminal affiche `Portail web`. Au premier démarrage, le serveur crée `donnees/notes.csv` à partir de `exemples/notes.csv` puis le recharge à chaque lancement.
+Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) once the terminal displays `Portail web`. On first startup, the server creates `donnees/notes.csv` from `exemples/notes.csv`, then reloads it on every launch.
 
-## Comptes et matières
+## Accounts and subjects
 
-| Rôle | Identifiant | Mot de passe | Périmètre |
+| Role | Username | Password | Scope |
 |---|---|---|---|
-| Étudiant | `MIV001` | `Campus-Lina27` | Consultation de son propre relevé |
-| Étudiant | `MIV002` | `Campus-Sami27` | Consultation de son propre relevé |
-| Étudiant | `MIV003` | `Campus-Ines27` | Consultation de son propre relevé |
-| Étudiants (autres) | `amine`, `chakib`, `abdou`, `meriem`, `soumia`, `houda`, `reda` | `<identifiant>123` (ex. `amine123`) | Consultation de leur propre relevé |
-| Professeurs | `nabilabellili`, `mebtouche`, `larabi`, `sebai`, `dahmane`, `sahnoune` | `<identifiant>123` (ex. `larabi123`) | Consultation et saisie sur leur matière uniquement |
-| Administration | `ADMIN` | `Scolarite-Demo27` | Gestion complète de tous les dossiers |
+| Student | `MIV001` | `Campus-Lina27` | View own transcript |
+| Student | `MIV002` | `Campus-Sami27` | View own transcript |
+| Student | `MIV003` | `Campus-Ines27` | View own transcript |
+| Students (others) | `amine`, `chakib`, `abdou`, `meriem`, `soumia`, `houda`, `reda` | `<username>123` (e.g. `amine123`) | View own transcript |
+| Professors | `nabilabellili`, `mebtouche`, `larabi`, `sebai`, `dahmane`, `sahnoune` | `<username>123` (e.g. `larabi123`) | View and enter grades for their own subject only |
+| Administration | `ADMIN` | `Scolarite-Demo27` | Full management of all records |
 
-| Matière | Code | Coefficient | Professeur |
+| Subject | Code | Coefficient | Professor |
 |---|---|---:|---|
-| Programmation réseaux | `PR` | 3 | Nabila Bellili |
-| Traitement et analyse d’images | `TAI` | 3 | Mme Mebtouche |
-| Vision artificielle | `VA` | 2 | Larabi |
-| Visualisation des données | `VD` | 3 | Sebai |
-| Synthèse d’image | `SI` | 3 | Dahmane |
-| Théorie des jeux | `TJ` | 3 | Sahnoune |
+| Network Programming | `PR` | 3 | Nabila Bellili |
+| Image Processing and Analysis | `TAI` | 3 | Mme Mebtouche |
+| Computer Vision | `VA` | 2 | Larabi |
+| Data Visualization | `VD` | 3 | Sebai |
+| Image Synthesis | `SI` | 3 | Dahmane |
+| Game Theory | `TJ` | 3 | Sahnoune |
 
 ## Architecture
 
 ```text
-Navigateur (étudiant, professeur, administration)
-    │  HTTP sur TCP
+Browser (student, professor, administration)
+    │  HTTP over TCP
     ▼
 PortailWeb + Pages ───────────────┐
-                                  ├── Sockets TCP ──> ServeurCentral -> ServiceCentral
-Client CLI (étudiant, professeur) ┘                   authentification, sessions, autorisations
+                                  ├── TCP sockets ──> ServeurCentral -> ServiceCentral
+CLI client (student, professor) ──┘                   authentication, sessions, permissions
                                                           │
                                                           ▼
                                                     DepotNotes
-                                               contrôle des versions, notes et moyenne
-                                                          │ lecture / écriture UTF-8
+                                               version control, grades and average
+                                                          │ UTF-8 read / write
                                                           ▼
                                                     donnees/notes.csv
 ```
 
-- **Contrat** (`src/fr/campus/contrat/ServiceNotes.java`) : interface partagée entre le serveur central, le portail Web et le client CLI.
-- **Couche réseau Sockets TCP** (`src/fr/campus/reseau/`) : `ProtocoleSocket` (protocole binaire UTF-8 sur flux `Socket`) et `ClientSocket` (proxy client TCP implémentant `ServiceNotes`).
-- **Serveur central** (`src/fr/campus/central/`) : écoute via `ServerSocket` sur `127.0.0.1:9090` (configurable par `CAMPUS_SOCKET_PORT`), gestion des comptes, sessions, contrôle d'accès par rôle/matière, calcul de moyenne pondérée et persistance atomique dans `donnees/notes.csv` avec verrouillage optimiste (`version`).
-- **Portail Web** (`src/fr/campus/web/`) : serveur HTTP intégré au JDK servant l'interface HTML/CSS/JS et traduisant les actions utilisateur en requêtes Socket vers le serveur central.
-- **Client CLI** (`src/fr/campus/cli/ClientCli.java`) : client console interactif pour étudiant et professeur.
+- **Contract** (`src/fr/campus/contrat/ServiceNotes.java`): interface shared by the central server, the web portal and the CLI client.
+- **TCP socket network layer** (`src/fr/campus/reseau/`): `ProtocoleSocket` (binary UTF-8 protocol over `Socket` streams) and `ClientSocket` (TCP client proxy implementing `ServiceNotes`).
+- **Central server** (`src/fr/campus/central/`): listens via `ServerSocket` on `127.0.0.1:9090` (configurable with `CAMPUS_SOCKET_PORT`) and handles accounts, sessions, access control by role/subject, weighted average calculation and atomic persistence to `donnees/notes.csv` with optimistic locking (`version`).
+- **Web portal** (`src/fr/campus/web/`): the JDK's built-in HTTP server, serving the HTML/CSS/JS interface and translating user actions into socket requests to the central server.
+- **CLI client** (`src/fr/campus/cli/ClientCli.java`): interactive console client for students and professors.
 
-## Modes d'exécution
+## Execution modes
 
-### Processus séparés (serveur Socket + portail Web + clients CLI)
+### Separate processes (socket server + web portal + CLI clients)
 
-Démarrer le serveur central dans un premier terminal :
+Start the central server in a first terminal:
 
 ```powershell
 .\lancer.cmd central
 ```
 
-Dans d'autres terminaux, lancer au choix le portail Web ou les clients CLI :
+In other terminals, start the web portal or either CLI client, as needed:
 
 ```powershell
 .\lancer.cmd web
@@ -74,29 +74,31 @@ Dans d'autres terminaux, lancer au choix le portail Web ou les clients CLI :
 .\lancer.cmd professeur
 ```
 
-### Accès depuis un autre poste sur le réseau local
+`etudiant` starts the student client and `professeur` the professor client.
 
-Définir l'adresse IPv4 du serveur avant de démarrer le portail Web :
+### Access from another machine on the local network
+
+Set the server's IPv4 address before starting the web portal:
 
 ```powershell
 $env:CAMPUS_HTTP_HOST = "192.168.1.25"
 .\lancer.cmd web
 ```
 
-## Format des données et règles de gestion
+## Data format and business rules
 
-Chaque ligne de `donnees/notes.csv` associe un couple `(matricule, module)` à une note (de `0` à `20` inclus, au plus deux décimales) et un numéro de `version`.
+Each line of `donnees/notes.csv` maps a `(matricule, module)` pair (student ID, subject) to a grade (from `0` to `20` inclusive, with at most two decimal places) and a `version` number.
 
-- L'absence de ligne correspond à une note « En attente » (non comptabilisée dans la moyenne).
-- Un `0` publié est comptabilisé dans la moyenne pondérée : `somme(note × coefficient) / somme(coefficients publiés)`.
-- Toute modification avec un numéro de version obsolète est refusée afin d'éviter l'écrasement silencieux lors de saisies concurrentes.
+- A missing line means the grade is "Pending" (*En attente*) and is not counted in the average.
+- A published `0` is counted in the weighted average: `sum(grade × coefficient) / sum(published coefficients)`.
+- Any change submitted with an outdated version number is rejected, to prevent silent overwrites when grades are entered concurrently.
 
 ## Tests
 
-Les tests automatisés nécessitent **Python 3.10+** et **JDK 21** :
+The automated tests require **Python 3.10+** and **JDK 21**:
 
 ```powershell
 python tests/verifier.py
 ```
 
-Le script compile le projet, lance le serveur Socket, le portail Web et deux clients CLI sur des ports temporaires, puis vérifie l'authentification, les droits par rôle et par matière, la validation des notes, le calcul des moyennes, la gestion des conflits de version et la persistance après redémarrage.
+The script compiles the project, starts the socket server, the web portal and two CLI clients on temporary ports, then checks authentication, permissions by role and subject, grade validation, average calculation, version conflict handling and persistence after a restart.
